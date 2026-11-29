@@ -185,6 +185,7 @@ function startFill(list){
 }
 
 function setLang(id){
+  run++;
   L = LANGS[id]; X = EXTRA[id]; langId = id; fields = L.fields;
   document.documentElement.lang = id;
   ['mic','repeat','next','back','read','ok','print','title','hint'].forEach(k => document.getElementById(k).textContent = L[k]);
@@ -328,19 +329,36 @@ const PICK = {
   ta:'தமிழுக்கு இங்கே அழுத்தவும்.', kn:'ಕನ್ನಡಕ್ಕಾಗಿ ಇಲ್ಲಿ ಒತ್ತಿ.', ml:'മലയാളത്തിന് ഇവിടെ അമർത്തുക.', bn:'বাংলার জন্য এখানে চাপুন।'
 };
 const clearGlow = () => document.querySelectorAll('[data-lang]').forEach(b => b.style.outline = '');
+// play one language at a time; start the next only after the previous one ends
+let run = 0, current = null;   // keeping a reference stops Chrome from dropping the utterance
+function sayPick(list, n, id){
+  if(id !== run || $('start').classList.contains('hide')) return;
+  clearGlow();
+  if(n >= list.length) return;
+  const [lang, text] = list[n];
+  const u = current = new SpeechSynthesisUtterance(text);
+  u.lang = LANGS[lang].code; u.rate = 0.85;
+  const v = speechSynthesis.getVoices().find(v => v.lang.slice(0,2) === lang);
+  if(v) u.voice = v;
+  const btn = document.querySelector('[data-lang="' + lang + '"]');
+  btn.style.outline = '6px solid #f59e0b'; btn.scrollIntoView({block:'nearest'});
+  let moved = false, timer;
+  const next = () => {
+    if(moved) return;
+    moved = true; clearTimeout(timer);
+    setTimeout(() => sayPick(list, n+1, id), 500);
+  };
+  u.onend = u.onerror = next;
+  timer = setTimeout(next, 8000);   // in case the phone never reports the end
+  speechSynthesis.speak(u);
+}
 $('langVoice').onclick = () => {
   if(!window.speechSynthesis) return;
-  speechSynthesis.cancel(); clearGlow();
-  Object.entries(PICK).forEach(([id, text]) => {
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = LANGS[id].code; u.rate = 0.85;
-    const v = speechSynthesis.getVoices().find(v => v.lang.slice(0,2) === id);
-    if(v) u.voice = v;
-    const b = document.querySelector('[data-lang="' + id + '"]');
-    u.onstart = () => { clearGlow(); b.style.outline = '6px solid #f59e0b'; b.scrollIntoView({block:'nearest'}); };
-    u.onend = u.onerror = () => b.style.outline = '';
-    speechSynthesis.speak(u);
-  });
+  speechSynthesis.cancel();
+  const all = speechSynthesis.getVoices();
+  const missing = Object.keys(PICK).filter(id => all.length && !all.some(v => v.lang.slice(0,2) === id));
+  $('voiceNote').textContent = missing.length ? '🔇 Voice not installed on this phone: ' + missing.map(id => document.querySelector('[data-lang="' + id + '"]').textContent).join(', ') : '';
+  sayPick(Object.entries(PICK), 0, ++run);
 };
 $('demo').onclick = () => startFill(L.fields);
 $('upload').onclick = () => $('file').click();
