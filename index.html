@@ -202,7 +202,9 @@ function show(id){
   ['start','mode','mark','ask','review'].forEach(s => $(s).classList.toggle('hide', s !== id));
 }
 
-function speak(text){
+let speakId = 0, talking = null;
+function speak(text, after){
+  const id = ++speakId;
   if(!window.speechSynthesis) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
@@ -210,7 +212,20 @@ function speak(text){
   u.rate = 0.85;
   const v = speechSynthesis.getVoices().find(v => v.lang.startsWith(L.code.slice(0,2)));
   if(v) u.voice = v;
+  if(after){
+    let timer;
+    const go = () => { clearTimeout(timer); if(id === speakId){ speakId++; after(); } };
+    u.onend = go;
+    u.onerror = e => { if(!['interrupted','canceled'].includes(e && e.error)) go(); };
+    timer = setTimeout(go, 12000);
+  }
+  talking = u;
   speechSynthesis.speak(u);
+}
+// say the question, then turn the mic on by itself
+function askAloud(text){
+  const n = i;
+  speak(text, () => { if(n === i && !$('ask').classList.contains('hide')) listen(); });
 }
 
 // read phone numbers one digit at a time
@@ -223,6 +238,7 @@ function checkVoice(){
 }
 
 function stopMic(){
+  speakId++;
   if(rec){ rec.onresult = rec.onerror = rec.onend = null; rec.abort(); rec = null; }
   $('mic').textContent = L.mic;
 }
@@ -238,7 +254,7 @@ function ask(){
   const photo = fields[i].x !== undefined;
   $('holder').appendChild($('photoBox'));
   if(photo) placePhoto('askSlot', i);
-  speak(fields[i].q + (photo ? ' ' + X[3] : ''));
+  askAloud(fields[i].q + (photo ? ' ' + X[3] : ''));
 }
 
 function listen(){
@@ -298,7 +314,7 @@ function review(){
 
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => setLang(b.dataset.lang));
 $('mic').onclick = listen;
-$('repeat').onclick = () => speak(fields[i].q);
+$('repeat').onclick = () => { stopMic(); askAloud(fields[i].q); };
 $('next').onclick = () => {
   const value = $('answer').value.trim();
   const error = check(value, fields[i].type);
