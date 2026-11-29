@@ -185,7 +185,7 @@ function startFill(list){
 }
 
 function setLang(id){
-  run++;
+  stopPicker();
   L = LANGS[id]; X = EXTRA[id]; langId = id; fields = L.fields;
   document.documentElement.lang = id;
   ['mic','repeat','next','back','read','ok','print','title','hint'].forEach(k => document.getElementById(k).textContent = L[k]);
@@ -329,37 +329,86 @@ const PICK = {
   ta:'தமிழுக்கு இங்கே அழுத்தவும்.', kn:'ಕನ್ನಡಕ್ಕಾಗಿ ಇಲ್ಲಿ ಒತ್ತಿ.', ml:'മലയാളത്തിന് ഇവിടെ അമർത്തുക.', bn:'বাংলার জন্য এখানে চাপুন।'
 };
 const clearGlow = () => document.querySelectorAll('[data-lang]').forEach(b => b.style.outline = '');
-// play one language at a time; start the next only after the previous one ends
-let run = 0, current = null;   // keeping a reference stops Chrome from dropping the utterance
-function sayPick(list, n, id){
-  if(id !== run || $('start').classList.contains('hide')) return;
-  clearGlow();
-  if(n >= list.length) return;
-  const [lang, text] = list[n];
-  const u = current = new SpeechSynthesisUtterance(text);
-  u.lang = LANGS[lang].code; u.rate = 0.85;
-  const v = speechSynthesis.getVoices().find(v => v.lang.slice(0,2) === lang);
+// one tap: greet, ask for the language, listen, and switch automatically
+const NAMES = {
+  te:/telugu|తెలుగు|तेलुगु/i, hi:/hindi|हिन्दी|हिंदी|హిందీ/i, en:/english|ఇంగ్లీష్|अंग्रेज़ी|इंग्लिश/i, mr:/marathi|मराठी/i,
+  ta:/tamil|தமிழ்|తమిళ/i, kn:/kannada|ಕನ್ನಡ|కన్నడ/i, ml:/malayalam|മലയാളം|మలయాళ/i, bn:/bengali|bangla|বাংলা|బెంగాలీ/i
+};
+let run = 0, current = null, picker = null, heardSound = false;
+function stopPicker(){
+  run++;
+  if(picker){ picker.onresult = picker.onerror = picker.onend = null; picker.abort(); picker = null; }
+}
+function sayAll(list, n, id, after){
+  if(id !== run) return;
+  if(n >= list.length) return after();
+  const u = current = new SpeechSynthesisUtterance(list[n][1]);
+  u.lang = list[n][0];
+  u.rate = 0.85;
+  const v = speechSynthesis.getVoices().find(v => v.lang.slice(0,2) === u.lang.slice(0,2));
   if(v) u.voice = v;
-  const btn = document.querySelector('[data-lang="' + lang + '"]');
-  btn.style.outline = '6px solid #f59e0b'; btn.scrollIntoView({block:'nearest'});
   let moved = false, timer;
   const next = () => {
     if(moved) return;
     moved = true; clearTimeout(timer);
-    setTimeout(() => sayPick(list, n+1, id), 500);
+    sayAll(list, n+1, id, after);
   };
-  u.onend = u.onerror = next;
-  timer = setTimeout(next, 8000);   // in case the phone never reports the end
+  u.onstart = () => heardSound = true;
+  u.onend = next;
+  u.onerror = e => {
+    if(e && e.error === 'not-allowed'){ clearTimeout(timer); if(id === run) run++; return; }
+    next();
+  };
+  timer = setTimeout(next, 9000);
   speechSynthesis.speak(u);
 }
-$('langVoice').onclick = () => {
+function hearLanguage(id, tries){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ $('voiceNote').textContent = 'Voice input is not available. Tap your language.'; return; }
+  let found = null;
+  picker = new SR();
+  picker.lang = 'en-IN';
+  picker.onresult = e => {
+    const heard = e.results[0][0].transcript;
+    found = Object.keys(NAMES).find(k => NAMES[k].test(heard));
+  };
+  picker.onerror = () => {};
+  picker.onend = () => {
+    picker = null;
+    $('langVoice').textContent = START;
+    if(id !== run) return;
+    if(found){ setLang(found); return startFill(L.fields); }
+    const again = tries < 2;
+    sayAll([['en-IN', again ? 'Sorry, please say your language again.' : 'Please tap your language.']], 0, id,
+      () => { if(again) hearLanguage(id, tries+1); });
+  };
+  $('langVoice').textContent = '👂 Telugu? Hindi? English? ...';
+  picker.start();
+}
+const START = '👆 నమస్కారం · नमस्ते · Welcome 🎤';
+$('langVoice').textContent = START;
+function greet(){
   if(!window.speechSynthesis) return;
-  speechSynthesis.cancel();
-  const all = speechSynthesis.getVoices();
-  const missing = Object.keys(PICK).filter(id => all.length && !all.some(v => v.lang.slice(0,2) === id));
-  $('voiceNote').textContent = missing.length ? '🔇 Voice not installed on this phone: ' + missing.map(id => document.querySelector('[data-lang="' + id + '"]').textContent).join(', ') : '';
-  sayPick(Object.entries(PICK), 0, ++run);
-};
+  stopPicker(); speechSynthesis.cancel();
+  const id = run;
+  sayAll([
+    ['te-IN','నమస్కారం! మీకు ఏ భాష కావాలి?'],
+    ['hi-IN','नमस्ते! आपको कौन सी भाषा चाहिए?'],
+    ['en-IN','Welcome! Say your language: Telugu, Hindi, English, Marathi, Tamil, Kannada, Malayalam, or Bengali.']
+  ], 0, id, () => hearLanguage(id, 0));
+}
+// tap anywhere on the first screen (language buttons still choose directly)
+document.addEventListener('click', e => {
+  if($('start').classList.contains('hide') || e.target.closest('[data-lang], .tools') || picker) return;
+  greet();
+});
+// try to greet as soon as the app opens; if the browser blocks sound, wait for a tap
+window.addEventListener('load', () => {
+  heardSound = false;
+  greet();
+  const id = run;
+  setTimeout(() => { if(!heardSound && id === run){ stopPicker(); if(window.speechSynthesis) speechSynthesis.cancel(); } }, 3000);
+});
 $('demo').onclick = () => startFill(L.fields);
 $('upload').onclick = () => $('file').click();
 $('file').onchange = e => {
