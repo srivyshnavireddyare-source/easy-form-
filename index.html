@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EasyForm - Cheppu, Form Nimpu</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:16px;background:#f6f7fb;color:#111}
+  button{font-size:1.15rem;padding:14px;margin:6px 0;width:100%;border:0;border-radius:12px;background:#1d4ed8;color:#fff}
+  button.alt{background:#4b5563}
+  button:disabled{opacity:.4}
+  input{font-size:1.2rem;padding:12px;width:100%;box-sizing:border-box;border-radius:10px;border:1px solid #999}
+  .q{font-size:1.5rem;margin:16px 0}
+  .msg{color:#b91c1c;min-height:1.4em}
+  table{width:100%;border-collapse:collapse;background:#fff}
+  td{border:1px solid #333;padding:10px}
+  .hide{display:none}
+  @media print{button,.noprint{display:none}body{background:#fff}}
+</style>
+</head>
+<body>
+<h1>EasyForm 🎙️</h1>
+
+<div id="start">
+  <p class="q">Matladandi, form nimputham.</p>
+  <button id="startBtn">మొదలు పెట్టండి</button>
+</div>
+
+<div id="ask" class="hide">
+  <div id="step"></div>
+  <div class="q" id="question"></div>
+  <input id="answer" aria-label="జవాబు">
+  <div class="msg" id="msg" role="status"></div>
+  <button id="mic">🎤 మాట్లాడండి</button>
+  <button id="repeat" class="alt">🔊 మళ్ళీ వినండి</button>
+  <button id="next">తరువాత ➡️</button>
+  <button id="back" class="alt">⬅️ వెనక్కి</button>
+</div>
+
+<div id="review" class="hide">
+  <h2>పెన్షన్ దరఖాస్తు (Demo)</h2>
+  <table id="table"></table>
+  <p class="noprint">వివరాలు సరిగ్గా ఉన్నాయా? తప్పు ఉంటే "మార్చు" నొక్కండి.</p>
+  <button id="read" class="alt">🔊 అన్నీ చదివి వినిపించు</button>
+  <button id="ok">✅ సరిగ్గా ఉన్నాయి</button>
+  <button id="print" disabled>🖨️ Print / Save PDF</button>
+</div>
+
+<script>
+const fields = [
+  {label:'పేరు', q:'మీ పేరు ఏమిటి?'},
+  {label:'వయసు', q:'మీ వయసు ఎంత?', type:'age'},
+  {label:'ఊరు', q:'మీ ఊరు పేరు ఏమిటి?'},
+  {label:'ఫోన్ నంబర్', q:'మీ ఫోన్ నంబర్ చెప్పండి.', type:'phone'},
+  {label:'పెన్షన్ రకం', q:'ఏ పెన్షన్ కావాలి? వృద్ధాప్య, వితంతు, లేదా దివ్యాంగుల?'}
+];
+const answers = [];
+let i = 0, editing = false, rec = null;
+const $ = id => document.getElementById(id);
+
+function show(id){
+  ['start','ask','review'].forEach(s => $(s).classList.toggle('hide', s !== id));
+}
+
+function speak(text){
+  if(!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'te-IN';
+  u.rate = 0.85;
+  const v = speechSynthesis.getVoices().find(v => v.lang.startsWith('te'));
+  if(v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+
+function stopMic(){
+  if(rec){ rec.onresult = rec.onerror = rec.onend = null; rec.abort(); rec = null; }
+  $('mic').textContent = '🎤 మాట్లాడండి';
+}
+
+function ask(){
+  stopMic();
+  show('ask');
+  $('step').textContent = (i+1) + ' / ' + fields.length;
+  $('question').textContent = fields[i].q;
+  $('answer').value = answers[i] || '';
+  $('msg').textContent = '';
+  speak(fields[i].q);
+}
+
+function listen(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ $('msg').textContent = 'Voice input pani cheyadu. Chrome vadandi.'; return; }
+  stopMic();
+  if(window.speechSynthesis) speechSynthesis.cancel();
+  rec = new SR();
+  rec.lang = 'te-IN';
+  rec.onresult = e => {
+    $('answer').value = e.results[0][0].transcript;
+    $('msg').textContent = '';
+    speak('మీరు చెప్పింది: ' + $('answer').value);
+  };
+  rec.onerror = e => $('msg').textContent = 'వినపడలేదు, మళ్ళీ ప్రయత్నించండి (' + e.error + ')';
+  rec.onend = () => $('mic').textContent = '🎤 మాట్లాడండి';
+  $('mic').textContent = '👂 వింటున్నాను...';
+  rec.start();
+}
+
+// Telugu digits -> 0-9
+const toDigits = s => s.replace(/[౦-౯]/g, c => c.charCodeAt(0) - 0x0C66);
+
+function check(value, type){
+  if(!value) return 'జవాబు చెప్పండి.';
+  if(type === 'age'){
+    const t = toDigits(value).replace(/సంవత్సరాలు|ఏళ్ళు|ఏళ్లు|years?/g,'').replace(/\.$/,'').trim();
+    if(!(/^\d+$/.test(t) && +t >= 1 && +t <= 120)) return 'వయసు 1 నుండి 120 మధ్య అంకెల్లో చెప్పండి.';
+  }
+  if(type === 'phone' && !/^\d{10}$/.test(toDigits(value).replace(/[\s-]/g,'')))
+    return 'ఫోన్ నంబర్ 10 అంకెలు ఉండాలి.';
+  return '';
+}
+
+function review(){
+  stopMic();
+  show('review');
+  $('print').disabled = true;
+  $('table').innerHTML = '';
+  fields.forEach((f, n) => {
+    const row = $('table').insertRow();
+    row.insertCell().textContent = f.label;
+    row.insertCell().textContent = answers[n];
+    const cell = row.insertCell();
+    cell.className = 'noprint';
+    const b = document.createElement('button');
+    b.textContent = 'మార్చు';
+    b.className = 'alt';
+    b.onclick = () => { i = n; editing = true; ask(); };
+    cell.appendChild(b);
+  });
+  speak('వివరాలు సరిచూసుకోండి.');
+}
+
+$('startBtn').onclick = () => { i = 0; ask(); };
+$('mic').onclick = listen;
+$('repeat').onclick = () => speak(fields[i].q);
+$('next').onclick = () => {
+  const value = $('answer').value.trim();
+  const error = check(value, fields[i].type);
+  if(error){ $('msg').textContent = error; speak(error); return; }
+  answers[i] = value;
+  if(editing){ editing = false; review(); }
+  else if(++i < fields.length) ask();
+  else review();
+};
+$('back').onclick = () => {
+  if(editing){ editing = false; review(); }
+  else if(i > 0){ i--; ask(); }
+  else { stopMic(); show('start'); }
+};
+$('read').onclick = () => speak(fields.map((f,n) => f.label + ': ' + answers[n]).join('. '));
+$('ok').onclick = () => { $('print').disabled = false; speak('ఇప్పుడు ప్రింట్ చేయవచ్చు.'); };
+$('print').onclick = () => window.print();
+</script>
+</body>
+</html>
