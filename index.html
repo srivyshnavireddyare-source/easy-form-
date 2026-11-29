@@ -55,6 +55,7 @@
 
 <div id="start">
   <p class="q">భాష / भाषा / Language</p>
+  <button id="langVoice" style="min-height:96px;background:#b91c1c;color:#fff">🔊 వినండి · सुनें · Listen</button>
   <button data-lang="te">తెలుగు</button>
   <button data-lang="hi">हिन्दी</button>
   <button data-lang="en">English</button>
@@ -321,6 +322,26 @@ $('smaller').onclick = () => setZoom(-0.2);
 $('contrast').onclick = () => document.body.classList.toggle('hc');
 if(window.speechSynthesis) speechSynthesis.getVoices();
 
+// speak each language's name in that language and highlight its button
+const PICK = {
+  te:'తెలుగు కావాలంటే, ఇక్కడ నొక్కండి.', hi:'हिन्दी के लिए यहाँ दबाइए।', en:'For English, press here.', mr:'मराठीसाठी इथे दाबा.',
+  ta:'தமிழுக்கு இங்கே அழுத்தவும்.', kn:'ಕನ್ನಡಕ್ಕಾಗಿ ಇಲ್ಲಿ ಒತ್ತಿ.', ml:'മലയാളത്തിന് ഇവിടെ അമർത്തുക.', bn:'বাংলার জন্য এখানে চাপুন।'
+};
+const clearGlow = () => document.querySelectorAll('[data-lang]').forEach(b => b.style.outline = '');
+$('langVoice').onclick = () => {
+  if(!window.speechSynthesis) return;
+  speechSynthesis.cancel(); clearGlow();
+  Object.entries(PICK).forEach(([id, text]) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = LANGS[id].code; u.rate = 0.85;
+    const v = speechSynthesis.getVoices().find(v => v.lang.slice(0,2) === id);
+    if(v) u.voice = v;
+    const b = document.querySelector('[data-lang="' + id + '"]');
+    u.onstart = () => { clearGlow(); b.style.outline = '6px solid #f59e0b'; b.scrollIntoView({block:'nearest'}); };
+    u.onend = u.onerror = () => b.style.outline = '';
+    speechSynthesis.speak(u);
+  });
+};
 $('demo').onclick = () => startFill(L.fields);
 $('upload').onclick = () => $('file').click();
 $('file').onchange = e => {
