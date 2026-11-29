@@ -222,6 +222,45 @@ function speak(text, after){
   talking = u;
   speechSynthesis.speak(u);
 }
+// spoken confirmation: [question, yes words, no words]
+const CONF = {
+  te:['ఇది సరైనదేనా? అవును లేదా కాదు అని చెప్పండి.','అవును సరే సరైనదే సరిగ్గా కరెక్ట్','కాదు లేదు తప్పు'],
+  hi:['क्या यह सही है? हाँ या नहीं बोलिए।','हाँ हां जी सही ठीक','नहीं ना गलत'],
+  en:['Is this correct? Say yes or no.','yeah correct right','wrong not'],
+  mr:['हे बरोबर आहे का? हो किंवा नाही म्हणा.','हो होय बरोबर','नाही चूक'],
+  ta:['இது சரியா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.','ஆம் ஆமாம் சரி','இல்லை தவறு'],
+  kn:['ಇದು ಸರಿಯೇ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.','ಹೌದು ಸರಿ','ಇಲ್ಲ ತಪ್ಪು'],
+  ml:['ഇത് ശരിയാണോ? അതെ അല്ലെങ്കിൽ അല്ല എന്ന് പറയൂ.','അതെ ശരി','അല്ല ഇല്ല തെറ്റ്'],
+  bn:['এটা কি ঠিক? হ্যাঁ বা না বলুন।','হ্যাঁ ঠিক','না ভুল']
+};
+let retries = 0;
+function judge(heard){
+  const words = heard.toLowerCase().normalize('NFC').split(/[\s.,!?।]+/);
+  const has = list => list.normalize('NFC').split(' ').some(w => words.includes(w));
+  if(has(CONF[langId][2] + ' no wrong')) return 'no';   // "no" first: "not correct" is a no
+  if(has(CONF[langId][1] + ' yes ok okay')) return 'yes';
+  return '';
+}
+function confirmAnswer(tries){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR || $('ask').classList.contains('hide')) return;
+  stopMic();
+  let reply = '';
+  rec = new SR();
+  rec.lang = L.code;
+  rec.onresult = e => reply = judge(e.results[0][0].transcript);
+  rec.onerror = () => {};
+  rec.onend = () => {
+    rec = null;
+    $('mic').textContent = L.mic;
+    if(reply === 'yes') $('next').click();
+    else if(reply === 'no'){ $('answer').value = ''; $('msg').textContent = ''; askAloud(fields[i].q); }
+    else if(tries < 1) speak(CONF[langId][0], () => confirmAnswer(tries+1));
+  };
+  $('mic').textContent = L.listening;
+  rec.start();
+}
+
 // say the question, then turn the mic on by itself
 function askAloud(text){
   const n = i;
@@ -245,6 +284,7 @@ function stopMic(){
 
 function ask(){
   stopMic();
+  retries = 0;
   show('ask');
   $('step').textContent = (i+1) + ' / ' + fields.length;
   $('bar').value = i+1;
@@ -265,9 +305,16 @@ function listen(){
   rec = new SR();
   rec.lang = L.code;
   rec.onresult = e => {
-    $('answer').value = e.results[0][0].transcript;
-    $('msg').textContent = '';
-    speak(L.youSaid + ': ' + spoken($('answer').value, fields[i].type));
+    const value = e.results[0][0].transcript, f = fields[i];
+    $('answer').value = value;
+    const error = check(value.trim(), f.type);
+    if(error){   // wrong format: explain and listen again, at most twice
+      $('msg').textContent = error;
+      speak(error, () => { if(++retries <= 2) listen(); });
+      return;
+    }
+    $('msg').textContent = CONF[langId][0];
+    speak(L.youSaid + ': ' + spoken(value, f.type) + '. ' + CONF[langId][0], () => confirmAnswer(0));
   };
   rec.onerror = e => $('msg').textContent = L.micError + ' (' + e.error + ')';
   rec.onend = () => $('mic').textContent = L.mic;
