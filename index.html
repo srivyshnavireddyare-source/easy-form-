@@ -16,20 +16,75 @@
   td{border:1px solid #333;padding:10px}
   .hide{display:none}
   @media print{button,.noprint{display:none}body{background:#fff}}
+
+  body{font-size:calc(1.15rem * var(--z,1));line-height:1.5}
+  button,input,.q{font-size:inherit}
+  .q{font-size:1.4em;font-weight:700}
+  button{min-height:64px;font-weight:600}
+  #mic{min-height:120px;font-size:1.4em}
+  button:focus-visible,input:focus-visible{outline:4px solid #f59e0b}
+  .tools{display:flex;gap:8px}
+  progress{width:100%;height:14px}
+  @media screen{
+    table,tbody,tr,td{display:block;border:0}
+    tr{border:2px solid #555;border-radius:12px;padding:8px;margin:10px 0}
+    td{padding:4px;overflow-wrap:anywhere}
+    .hc{background:#000;color:#ff0}
+    .hc table{background:#000}
+    .hc input{background:#000;color:#ff0;border:3px solid #ff0}
+    .hc button{background:#ff0;color:#000;border:2px solid #fff}
+    .hc .msg,.hc #voiceNote{color:#fff}
+  }
+  #photoBox{position:relative;margin:10px 0;background:#fff}
+  #photo{width:100%;display:block}
+  .mark{position:absolute;transform:translate(0,-50%);background:#fde047;color:#000;border:2px solid #b91c1c;border-radius:4px;padding:0 4px;font-size:14px;line-height:1.4;max-width:60%;pointer-events:none;overflow-wrap:anywhere}
+  .mark.now{background:#b91c1c;color:#fff;font-size:18px;font-weight:700}
+  #types button{min-height:52px;margin:4px 0}
+  @media print{h1,#review h2,#review table,.tools,#voiceNote{display:none}.mark{background:none;border:0;font-size:12pt}}
 </style>
 </head>
 <body>
 <h1>EasyForm 🎙️</h1>
 
+<div class="tools noprint">
+  <button id="bigger" class="alt" aria-label="Bigger text">A+</button>
+  <button id="smaller" class="alt" aria-label="Smaller text">A−</button>
+  <button id="contrast" class="alt" aria-label="High contrast">◐</button>
+</div>
+<p id="voiceNote" class="noprint" role="alert"></p>
+
 <div id="start">
-  <p class="q">Matladandi, form nimputham.</p>
-  <button id="startBtn">మొదలు పెట్టండి</button>
+  <p class="q">భాష / भाषा / Language</p>
+  <button data-lang="te">తెలుగు</button>
+  <button data-lang="hi">हिन्दी</button>
+  <button data-lang="en">English</button>
+  <button data-lang="mr">मराठी</button>
+  <button data-lang="ta">தமிழ்</button>
+  <button data-lang="kn">ಕನ್ನಡ</button>
+  <button data-lang="ml">മലയാളം</button>
+  <button data-lang="bn">বাংলা</button>
+</div>
+
+<div id="mode" class="hide">
+  <button id="demo"></button>
+  <button id="upload"></button>
+  <input type="file" id="file" accept="image/*" class="hide">
+</div>
+
+<div id="mark" class="hide">
+  <p class="q" id="markHelp"></p>
+  <div id="markSlot"></div>
+  <div id="types"></div>
+  <button id="undo" class="alt">↩️</button>
+  <button id="done">✅</button>
 </div>
 
 <div id="ask" class="hide">
   <div id="step"></div>
+  <progress id="bar" max="5" aria-hidden="true"></progress>
   <div class="q" id="question"></div>
-  <input id="answer" aria-label="జవాబు">
+  <div id="askSlot"></div>
+  <input id="answer">
   <div class="msg" id="msg" role="status"></div>
   <button id="mic">🎤 మాట్లాడండి</button>
   <button id="repeat" class="alt">🔊 మళ్ళీ వినండి</button>
@@ -38,91 +93,190 @@
 </div>
 
 <div id="review" class="hide">
-  <h2>పెన్షన్ దరఖాస్తు (Demo)</h2>
+  <h2 id="title"></h2>
+  <div id="reviewSlot"></div>
   <table id="table"></table>
-  <p class="noprint">వివరాలు సరిగ్గా ఉన్నాయా? తప్పు ఉంటే "మార్చు" నొక్కండి.</p>
+  <p class="noprint" id="hint"></p>
   <button id="read" class="alt">🔊 అన్నీ చదివి వినిపించు</button>
   <button id="ok">✅ సరిగ్గా ఉన్నాయి</button>
   <button id="print" disabled>🖨️ Print / Save PDF</button>
 </div>
 
+<div id="holder" class="hide"><div id="photoBox"><img id="photo" alt="form"><div id="marks"></div></div></div>
+
 <script>
-const fields = [
-  {label:'పేరు', q:'మీ పేరు ఏమిటి?'},
-  {label:'వయసు', q:'మీ వయసు ఎంత?', type:'age'},
-  {label:'ఊరు', q:'మీ ఊరు పేరు ఏమిటి?'},
-  {label:'ఫోన్ నంబర్', q:'మీ ఫోన్ నంబర్ చెప్పండి.', type:'phone'},
-  {label:'పెన్షన్ రకం', q:'ఏ పెన్షన్ కావాలి? వృద్ధాప్య, వితంతు, లేదా దివ్యాంగుల?'}
-];
+const keys = ['mic','repeat','next','back','read','ok','print','title','hint','change','listening','noVoice','micError','youSaid','empty','badAge','badPhone','checkAll','canPrint'];
+function pack(code, ui, labels, questions){
+  const t = {code};
+  keys.forEach((k, n) => t[k] = ui[n]);
+  t.fields = labels.map((label, n) => ({label, q:questions[n], type:[null,'age',null,'phone',null][n]}));
+  return t;
+}
+const LANGS = {
+  te: pack('te-IN',
+    ['🎤 మాట్లాడండి','🔊 మళ్ళీ వినండి','తరువాత ➡️','⬅️ వెనక్కి','🔊 అన్నీ చదివి వినిపించు','✅ సరిగ్గా ఉన్నాయి','🖨️ Print / PDF','పెన్షన్ దరఖాస్తు (Demo)','తప్పు ఉంటే "మార్చు" నొక్కండి.','మార్చు','👂 వింటున్నాను...','Voice input పని చేయదు. Chrome వాడండి.','వినపడలేదు, మళ్ళీ ప్రయత్నించండి','మీరు చెప్పింది','జవాబు చెప్పండి.','వయసు 1 నుండి 120 మధ్య అంకెల్లో చెప్పండి.','ఫోన్ నంబర్ 10 అంకెలు ఉండాలి.','వివరాలు సరిచూసుకోండి.','ఇప్పుడు ప్రింట్ చేయవచ్చు.'],
+    ['పేరు','వయసు','ఊరు','ఫోన్ నంబర్','పెన్షన్ రకం'],
+    ['మీ పేరు ఏమిటి?','మీ వయసు ఎంత?','మీ ఊరు పేరు ఏమిటి?','మీ ఫోన్ నంబర్ చెప్పండి.','ఏ పెన్షన్ కావాలి? వృద్ధాప్య, వితంతు, లేదా దివ్యాంగుల?']),
+  hi: pack('hi-IN',
+    ['🎤 बोलिए','🔊 फिर से सुनें','आगे ➡️','⬅️ पीछे','🔊 सब पढ़कर सुनाएँ','✅ सब सही है','🖨️ Print / PDF','पेंशन आवेदन (Demo)','गलती हो तो "बदलें" दबाएँ।','बदलें','👂 सुन रहा हूँ...','Voice input उपलब्ध नहीं है। Chrome इस्तेमाल करें।','सुनाई नहीं दिया, फिर से कोशिश करें','आपने कहा','कृपया जवाब दीजिए।','उम्र 1 से 120 के बीच अंकों में बताइए।','फ़ोन नंबर 10 अंकों का होना चाहिए।','अपनी जानकारी जाँच लें।','अब आप प्रिंट कर सकते हैं।'],
+    ['नाम','उम्र','गाँव','फ़ोन नंबर','पेंशन का प्रकार'],
+    ['आपका नाम क्या है?','आपकी उम्र कितनी है?','आपके गाँव का नाम क्या है?','अपना फ़ोन नंबर बताइए।','कौन सी पेंशन चाहिए? वृद्धावस्था, विधवा, या दिव्यांग?']),
+  en: pack('en-IN',
+    ['🎤 Speak','🔊 Hear again','Next ➡️','⬅️ Back','🔊 Read everything aloud','✅ All correct','🖨️ Print / PDF','Pension Application (Demo)','If something is wrong, tap "Change".','Change','👂 Listening...','Voice input is not available. Please use Chrome.','Could not hear you, please try again','You said','Please give an answer.','Say your age in digits, from 1 to 120.','The phone number must have 10 digits.','Please check your details.','You can print now.'],
+    ['Name','Age','Village','Phone number','Pension type'],
+    ['What is your name?','How old are you?','What is the name of your village?','Tell me your phone number.','Which pension do you need? Old age, widow, or disability?']),
+  mr: pack('mr-IN',
+    ['🎤 बोला','🔊 पुन्हा ऐका','पुढे ➡️','⬅️ मागे','🔊 सर्व वाचून दाखवा','✅ सर्व बरोबर आहे','🖨️ Print / PDF','पेन्शन अर्ज (Demo)','चूक असल्यास "बदला" दाबा.','बदला','👂 ऐकत आहे...','Voice input उपलब्ध नाही. Chrome वापरा.','ऐकू आले नाही, पुन्हा प्रयत्न करा','तुम्ही म्हणालात','कृपया उत्तर द्या.','वय 1 ते 120 दरम्यान अंकांत सांगा.','फोन नंबर 10 अंकी असावा.','तुमची माहिती तपासा.','आता तुम्ही प्रिंट करू शकता.'],
+    ['नाव','वय','गाव','फोन नंबर','पेन्शन प्रकार'],
+    ['तुमचे नाव काय आहे?','तुमचे वय किती आहे?','तुमच्या गावाचे नाव काय आहे?','तुमचा फोन नंबर सांगा.','कोणती पेन्शन हवी? वृद्धापकाळ, विधवा, की दिव्यांग?']),
+  ta: pack('ta-IN',
+    ['🎤 பேசுங்கள்','🔊 மீண்டும் கேளுங்கள்','அடுத்து ➡️','⬅️ பின்னால்','🔊 அனைத்தையும் படித்துக் காட்டு','✅ எல்லாம் சரி','🖨️ Print / PDF','ஓய்வூதிய விண்ணப்பம் (Demo)','தவறு இருந்தால் "மாற்று" அழுத்தவும்.','மாற்று','👂 கேட்கிறேன்...','Voice input இல்லை. Chrome பயன்படுத்தவும்.','கேட்கவில்லை, மீண்டும் முயற்சிக்கவும்','நீங்கள் சொன்னது','பதில் சொல்லுங்கள்.','வயதை 1 முதல் 120 வரை எண்களில் சொல்லுங்கள்.','தொலைபேசி எண் 10 இலக்கங்கள் இருக்க வேண்டும்.','உங்கள் விவரங்களைச் சரிபார்க்கவும்.','இப்போது அச்சிடலாம்.'],
+    ['பெயர்','வயது','ஊர்','தொலைபேசி எண்','ஓய்வூதிய வகை'],
+    ['உங்கள் பெயர் என்ன?','உங்கள் வயது என்ன?','உங்கள் ஊரின் பெயர் என்ன?','உங்கள் தொலைபேசி எண்ணைச் சொல்லுங்கள்.','எந்த ஓய்வூதியம் வேண்டும்? முதியோர், விதவை, அல்லது மாற்றுத்திறனாளி?']),
+  kn: pack('kn-IN',
+    ['🎤 ಮಾತನಾಡಿ','🔊 ಮತ್ತೆ ಕೇಳಿ','ಮುಂದೆ ➡️','⬅️ ಹಿಂದೆ','🔊 ಎಲ್ಲವನ್ನೂ ಓದಿ ಹೇಳಿ','✅ ಎಲ್ಲವೂ ಸರಿಯಾಗಿದೆ','🖨️ Print / PDF','ಪಿಂಚಣಿ ಅರ್ಜಿ (Demo)','ತಪ್ಪಿದ್ದರೆ "ಬದಲಿಸಿ" ಒತ್ತಿ.','ಬದಲಿಸಿ','👂 ಕೇಳುತ್ತಿದ್ದೇನೆ...','Voice input ಲಭ್ಯವಿಲ್ಲ. Chrome ಬಳಸಿ.','ಕೇಳಿಸಲಿಲ್ಲ, ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ','ನೀವು ಹೇಳಿದ್ದು','ದಯವಿಟ್ಟು ಉತ್ತರ ಹೇಳಿ.','ವಯಸ್ಸನ್ನು 1 ರಿಂದ 120 ರೊಳಗೆ ಅಂಕಿಗಳಲ್ಲಿ ಹೇಳಿ.','ಫೋನ್ ಸಂಖ್ಯೆ 10 ಅಂಕಿಗಳಿರಬೇಕು.','ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.','ಈಗ ಪ್ರಿಂಟ್ ಮಾಡಬಹುದು.'],
+    ['ಹೆಸರು','ವಯಸ್ಸು','ಊರು','ಫೋನ್ ಸಂಖ್ಯೆ','ಪಿಂಚಣಿ ವಿಧ'],
+    ['ನಿಮ್ಮ ಹೆಸರೇನು?','ನಿಮ್ಮ ವಯಸ್ಸು ಎಷ್ಟು?','ನಿಮ್ಮ ಊರಿನ ಹೆಸರೇನು?','ನಿಮ್ಮ ಫೋನ್ ಸಂಖ್ಯೆ ಹೇಳಿ.','ಯಾವ ಪಿಂಚಣಿ ಬೇಕು? ವೃದ್ಧಾಪ್ಯ, ವಿಧವಾ, ಅಥವಾ ಅಂಗವಿಕಲ?']),
+  ml: pack('ml-IN',
+    ['🎤 സംസാരിക്കൂ','🔊 വീണ്ടും കേൾക്കൂ','അടുത്തത് ➡️','⬅️ പിന്നോട്ട്','🔊 എല്ലാം വായിച്ചു കേൾപ്പിക്കൂ','✅ എല്ലാം ശരിയാണ്','🖨️ Print / PDF','പെൻഷൻ അപേക്ഷ (Demo)','തെറ്റുണ്ടെങ്കിൽ "മാറ്റുക" അമർത്തുക.','മാറ്റുക','👂 കേൾക്കുന്നു...','Voice input ലഭ്യമല്ല. Chrome ഉപയോഗിക്കുക.','കേട്ടില്ല, വീണ്ടും ശ്രമിക്കുക','നിങ്ങൾ പറഞ്ഞത്','ദയവായി ഉത്തരം പറയൂ.','പ്രായം 1 മുതൽ 120 വരെ അക്കങ്ങളിൽ പറയൂ.','ഫോൺ നമ്പർ 10 അക്കം വേണം.','നിങ്ങളുടെ വിവരങ്ങൾ പരിശോധിക്കൂ.','ഇനി പ്രിന്റ് ചെയ്യാം.'],
+    ['പേര്','പ്രായം','ഗ്രാമം','ഫോൺ നമ്പർ','പെൻഷൻ തരം'],
+    ['നിങ്ങളുടെ പേര് എന്താണ്?','നിങ്ങളുടെ പ്രായം എത്രയാണ്?','നിങ്ങളുടെ ഗ്രാമത്തിന്റെ പേര് എന്താണ്?','നിങ്ങളുടെ ഫോൺ നമ്പർ പറയൂ.','ഏത് പെൻഷൻ വേണം? വാർധക്യ, വിധവ, അതോ ഭിന്നശേഷി?']),
+  bn: pack('bn-IN',
+    ['🎤 বলুন','🔊 আবার শুনুন','পরেরটি ➡️','⬅️ পিছনে','🔊 সব পড়ে শোনান','✅ সব ঠিক আছে','🖨️ Print / PDF','পেনশন আবেদন (Demo)','ভুল থাকলে "বদলান" চাপুন।','বদলান','👂 শুনছি...','Voice input নেই। Chrome ব্যবহার করুন।','শোনা যায়নি, আবার চেষ্টা করুন','আপনি বলেছেন','অনুগ্রহ করে উত্তর দিন।','বয়স 1 থেকে 120-এর মধ্যে সংখ্যায় বলুন।','ফোন নম্বর 10 সংখ্যার হতে হবে।','আপনার তথ্য যাচাই করুন।','এখন প্রিন্ট করতে পারেন।'],
+    ['নাম','বয়স','গ্রাম','ফোন নম্বর','পেনশনের ধরন'],
+    ['আপনার নাম কী?','আপনার বয়স কত?','আপনার গ্রামের নাম কী?','আপনার ফোন নম্বর বলুন।','কোন পেনশন চান? বার্ধক্য, বিধবা, নাকি প্রতিবন্ধী?'])
+};
+let L = LANGS.te, fields = L.fields;
+// photo mode: [demo button, photo button, mark instruction, write-here, father/husband label+question, address label+question]
+const EXTRA = {
+ te:['📝 డెమో పెన్షన్ ఫామ్','📷 ఫామ్ ఫోటో పెట్టండి','రాయాల్సిన ఖాళీ మీద నొక్కి, అది ఏమిటో ఎంచుకోండి.','ఎరుపు గుర్తు ఉన్న చోట రాయాలి.','తండ్రి / భర్త పేరు','మీ తండ్రి లేదా భర్త పేరు ఏమిటి?','చిరునామా','మీ చిరునామా చెప్పండి.'],
+ hi:['📝 डेमो पेंशन फ़ॉर्म','📷 फ़ॉर्म की फ़ोटो डालें','जहाँ लिखना है वहाँ दबाएँ, फिर चुनें कि क्या लिखना है।','लाल निशान वाली जगह पर लिखना है।','पिता / पति का नाम','आपके पिता या पति का नाम क्या है?','पता','अपना पता बताइए।'],
+ en:['📝 Demo pension form','📷 Add a form photo','Tap a blank space on the form, then choose what goes there.','Write at the red mark.','Father / husband name','What is your father or husband\'s name?','Address','Tell me your address.'],
+ mr:['📝 डेमो पेन्शन फॉर्म','📷 फॉर्मचा फोटो टाका','लिहायच्या जागेवर दाबा, मग काय लिहायचे ते निवडा.','लाल खूण असलेल्या जागी लिहा.','वडील / पतीचे नाव','तुमच्या वडिलांचे किंवा पतीचे नाव काय?','पत्ता','तुमचा पत्ता सांगा.'],
+ ta:['📝 மாதிரி ஓய்வூதியப் படிவம்','📷 படிவத்தின் புகைப்படம்','எழுத வேண்டிய இடத்தைத் தொட்டு, என்ன என்று தேர்வு செய்யவும்.','சிவப்புக் குறி உள்ள இடத்தில் எழுதவும்.','தந்தை / கணவர் பெயர்','உங்கள் தந்தை அல்லது கணவர் பெயர் என்ன?','முகவரி','உங்கள் முகவரியைச் சொல்லுங்கள்.'],
+ kn:['📝 ಮಾದರಿ ಪಿಂಚಣಿ ಫಾರ್ಮ್','📷 ಫಾರ್ಮ್ ಫೋಟೋ ಹಾಕಿ','ಬರೆಯಬೇಕಾದ ಜಾಗವನ್ನು ಒತ್ತಿ, ಏನು ಎಂದು ಆರಿಸಿ.','ಕೆಂಪು ಗುರುತು ಇರುವಲ್ಲಿ ಬರೆಯಿರಿ.','ತಂದೆ / ಗಂಡನ ಹೆಸರು','ನಿಮ್ಮ ತಂದೆ ಅಥವಾ ಗಂಡನ ಹೆಸರೇನು?','ವಿಳಾಸ','ನಿಮ್ಮ ವಿಳಾಸ ಹೇಳಿ.'],
+ ml:['📝 ഡെമോ പെൻഷൻ ഫോം','📷 ഫോമിന്റെ ഫോട്ടോ ചേർക്കൂ','എഴുതേണ്ട സ്ഥലത്ത് തൊട്ട്, എന്താണെന്ന് തിരഞ്ഞെടുക്കൂ.','ചുവന്ന അടയാളമുള്ളിടത്ത് എഴുതൂ.','അച്ഛന്റെ / ഭർത്താവിന്റെ പേര്','നിങ്ങളുടെ അച്ഛന്റെയോ ഭർത്താവിന്റെയോ പേര് എന്താണ്?','വിലാസം','നിങ്ങളുടെ വിലാസം പറയൂ.'],
+ bn:['📝 ডেমো পেনশন ফর্ম','📷 ফর্মের ছবি দিন','লেখার জায়গায় চাপুন, তারপর কী লিখতে হবে বেছে নিন।','লাল চিহ্নের জায়গায় লিখুন।','বাবা / স্বামীর নাম','আপনার বাবা বা স্বামীর নাম কী?','ঠিকানা','আপনার ঠিকানা বলুন।']
+};
+let X = EXTRA.te, langId = 'te', marked = [], pending = null;
+
+// first four field kinds come from the demo form, then father/husband and address
+const kinds = () => [...L.fields.slice(0,4), {label:X[4], q:X[5]}, {label:X[6], q:X[7]}];
+
+function drawMarks(list, current){
+  $('marks').innerHTML = '';
+  list.forEach((f, n) => {
+    const d = document.createElement('div');
+    d.className = 'mark' + (n === current ? ' now' : '');
+    d.style.left = f.x + '%'; d.style.top = f.y + '%';
+    d.textContent = n === current ? '👉 ' + (n+1) : (answers[n] || String(n+1));
+    $('marks').appendChild(d);
+  });
+}
+function placePhoto(slot, current){
+  $(slot).appendChild($('photoBox'));
+  drawMarks(fields, current);
+}
+function startFill(list){
+  fields = list; answers.length = 0; editing = false; i = 0;
+  $('bar').max = fields.length;
+  ask();
+}
+
+function setLang(id){
+  L = LANGS[id]; X = EXTRA[id]; langId = id; fields = L.fields;
+  document.documentElement.lang = id;
+  ['mic','repeat','next','back','read','ok','print','title','hint'].forEach(k => document.getElementById(k).textContent = L[k]);
+  checkVoice();
+  $('demo').textContent = X[0]; $('upload').textContent = X[1]; $('markHelp').textContent = X[2];
+  show('mode');
+  speak(X[0].slice(2) + '. ' + X[1].slice(2));
+}
 const answers = [];
 let i = 0, editing = false, rec = null;
 const $ = id => document.getElementById(id);
 
 function show(id){
-  ['start','ask','review'].forEach(s => $(s).classList.toggle('hide', s !== id));
+  ['start','mode','mark','ask','review'].forEach(s => $(s).classList.toggle('hide', s !== id));
 }
 
 function speak(text){
   if(!window.speechSynthesis) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'te-IN';
+  u.lang = L.code;
   u.rate = 0.85;
-  const v = speechSynthesis.getVoices().find(v => v.lang.startsWith('te'));
+  const v = speechSynthesis.getVoices().find(v => v.lang.startsWith(L.code.slice(0,2)));
   if(v) u.voice = v;
   speechSynthesis.speak(u);
 }
 
+// read phone numbers one digit at a time
+const spoken = (value, type) => type === 'phone' ? value.replace(/[\s-]/g,'').split('').join(', ') : value;
+
+function checkVoice(){
+  const all = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+  const missing = !window.speechSynthesis || (all.length && !all.some(v => v.lang.slice(0,2) === L.code.slice(0,2)));
+  $('voiceNote').textContent = missing ? '🔇 ' + L.code + ': voice may not be installed on this phone. Install it in Text-to-speech settings.' : '';
+}
+
 function stopMic(){
   if(rec){ rec.onresult = rec.onerror = rec.onend = null; rec.abort(); rec = null; }
-  $('mic').textContent = '🎤 మాట్లాడండి';
+  $('mic').textContent = L.mic;
 }
 
 function ask(){
   stopMic();
   show('ask');
   $('step').textContent = (i+1) + ' / ' + fields.length;
+  $('bar').value = i+1;
   $('question').textContent = fields[i].q;
   $('answer').value = answers[i] || '';
   $('msg').textContent = '';
-  speak(fields[i].q);
+  const photo = fields[i].x !== undefined;
+  $('holder').appendChild($('photoBox'));
+  if(photo) placePhoto('askSlot', i);
+  speak(fields[i].q + (photo ? ' ' + X[3] : ''));
 }
 
 function listen(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!SR){ $('msg').textContent = 'Voice input pani cheyadu. Chrome vadandi.'; return; }
+  if(!SR){ $('msg').textContent = L.noVoice; return; }
   stopMic();
   if(window.speechSynthesis) speechSynthesis.cancel();
   rec = new SR();
-  rec.lang = 'te-IN';
+  rec.lang = L.code;
   rec.onresult = e => {
     $('answer').value = e.results[0][0].transcript;
     $('msg').textContent = '';
-    speak('మీరు చెప్పింది: ' + $('answer').value);
+    speak(L.youSaid + ': ' + spoken($('answer').value, fields[i].type));
   };
-  rec.onerror = e => $('msg').textContent = 'వినపడలేదు, మళ్ళీ ప్రయత్నించండి (' + e.error + ')';
-  rec.onend = () => $('mic').textContent = '🎤 మాట్లాడండి';
-  $('mic').textContent = '👂 వింటున్నాను...';
+  rec.onerror = e => $('msg').textContent = L.micError + ' (' + e.error + ')';
+  rec.onend = () => $('mic').textContent = L.mic;
+  $('mic').textContent = L.listening;
   rec.start();
 }
 
 // Telugu digits -> 0-9
-const toDigits = s => s.replace(/[౦-౯]/g, c => c.charCodeAt(0) - 0x0C66);
+const toDigits = s => s.replace(/[౦-౯]/g, c => c.charCodeAt(0) - 0x0C66).replace(/[०-९]/g, c => c.charCodeAt(0) - 0x0966).replace(/[௦-௯]/g, c => c.charCodeAt(0) - 0x0BE6).replace(/[೦-೯]/g, c => c.charCodeAt(0) - 0x0CE6).replace(/[൦-൯]/g, c => c.charCodeAt(0) - 0x0D66).replace(/[০-৯]/g, c => c.charCodeAt(0) - 0x09E6);
 
 function check(value, type){
-  if(!value) return 'జవాబు చెప్పండి.';
+  if(!value) return L.empty;
   if(type === 'age'){
-    const t = toDigits(value).replace(/సంవత్సరాలు|ఏళ్ళు|ఏళ్లు|years?/g,'').replace(/\.$/,'').trim();
-    if(!(/^\d+$/.test(t) && +t >= 1 && +t <= 120)) return 'వయసు 1 నుండి 120 మధ్య అంకెల్లో చెప్పండి.';
+    const t = toDigits(value).replace(/సంవత్సరాలు|ఏళ్ళు|ఏళ్లు|years? old|years?|साल|वर्षे|वर्ष|வயது|ವರ್ಷ|വയസ്സ്|বছর/gi,'').replace(/\.$/,'').trim();
+    if(!(/^\d+$/.test(t) && +t >= 1 && +t <= 120)) return L.badAge;
   }
   if(type === 'phone' && !/^\d{10}$/.test(toDigits(value).replace(/[\s-]/g,'')))
-    return 'ఫోన్ నంబర్ 10 అంకెలు ఉండాలి.';
+    return L.badPhone;
   return '';
 }
 
 function review(){
   stopMic();
   show('review');
+  $('holder').appendChild($('photoBox'));
+  $('title').classList.toggle('hide', fields[0].x !== undefined);
+  if(fields[0].x !== undefined) placePhoto('reviewSlot', -1);
   $('print').disabled = true;
   $('table').innerHTML = '';
   fields.forEach((f, n) => {
@@ -132,15 +286,15 @@ function review(){
     const cell = row.insertCell();
     cell.className = 'noprint';
     const b = document.createElement('button');
-    b.textContent = 'మార్చు';
+    b.textContent = L.change;
     b.className = 'alt';
     b.onclick = () => { i = n; editing = true; ask(); };
     cell.appendChild(b);
   });
-  speak('వివరాలు సరిచూసుకోండి.');
+  speak(L.checkAll);
 }
 
-$('startBtn').onclick = () => { i = 0; ask(); };
+document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => setLang(b.dataset.lang));
 $('mic').onclick = listen;
 $('repeat').onclick = () => speak(fields[i].q);
 $('next').onclick = () => {
@@ -157,9 +311,50 @@ $('back').onclick = () => {
   else if(i > 0){ i--; ask(); }
   else { stopMic(); show('start'); }
 };
-$('read').onclick = () => speak(fields.map((f,n) => f.label + ': ' + answers[n]).join('. '));
-$('ok').onclick = () => { $('print').disabled = false; speak('ఇప్పుడు ప్రింట్ చేయవచ్చు.'); };
+$('read').onclick = () => speak(fields.map((f,n) => f.label + ': ' + spoken(answers[n], f.type)).join('. '));
+$('ok').onclick = () => { $('print').disabled = false; speak(L.canPrint); };
 $('print').onclick = () => window.print();
+let zoom = 1;
+const setZoom = d => { zoom = Math.min(1.6, Math.max(1, zoom + d)); document.body.style.setProperty('--z', zoom); };
+$('bigger').onclick = () => setZoom(0.2);
+$('smaller').onclick = () => setZoom(-0.2);
+$('contrast').onclick = () => document.body.classList.toggle('hc');
+if(window.speechSynthesis) speechSynthesis.getVoices();
+
+$('demo').onclick = () => startFill(L.fields);
+$('upload').onclick = () => $('file').click();
+$('file').onchange = e => {
+  const file = e.target.files[0];
+  if(!file) return;
+  $('photo').src = URL.createObjectURL(file);   // photo stays on this device
+  marked = []; pending = null; answers.length = 0; fields = [];
+  $('markSlot').appendChild($('photoBox')); drawMarks(marked, -1);
+  $('types').innerHTML = '';
+  show('mark'); speak(X[2]);
+  e.target.value = '';
+};
+$('photo').onclick = e => {
+  if($('mark').classList.contains('hide')) return;
+  const r = $('photo').getBoundingClientRect();
+  pending = {x:(e.clientX - r.left)/r.width*100, y:(e.clientY - r.top)/r.height*100};
+  drawMarks([...marked, pending], marked.length);
+  $('types').innerHTML = '';
+  kinds().forEach(k => {
+    const b = document.createElement('button');
+    b.textContent = k.label;
+    b.onclick = () => {
+      marked.push({...k, ...pending}); pending = null;
+      $('types').innerHTML = ''; drawMarks(marked, -1);
+    };
+    $('types').appendChild(b);
+  });
+  $('types').scrollIntoView({block:'nearest'});
+};
+$('undo').onclick = () => {
+  if(pending) pending = null; else marked.pop();
+  $('types').innerHTML = ''; drawMarks(marked, -1);
+};
+$('done').onclick = () => { if(marked.length) startFill(marked.slice()); else speak(X[2]); };
 </script>
 </body>
 </html>
