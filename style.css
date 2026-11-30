@@ -1,0 +1,70 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&display=swap');
+/* EasyForm look. Loads after the page's own styles and overrides them. */
+html{background:#F6F4EF}
+html body{max-width:520px;margin:0 auto;padding:0 0 40px;background:#F6F4EF;color:#1B2430;font-family:'Noto Sans','Noto Sans Telugu','Noto Sans Devanagari',system-ui,sans-serif;font-size:calc(1.1rem*var(--z,1));line-height:1.5}
+html body .hd{display:flex;align-items:center;justify-content:space-between;height:64px;padding:0 20px;background:#fff;border-bottom:1px solid #D9D5CB}
+html body .hd h1{margin:0;font-size:1.3rem;font-weight:700;letter-spacing:-.2px;color:#0F5E57}
+html body .tools{display:flex;gap:8px}
+html body .tools button{width:auto;min-width:44px;min-height:44px;margin:0;padding:0 12px;border:1px solid #C9C4B8;border-radius:10px;background:#fff;color:#1B2430;font-size:1rem;font-weight:600}
+html body #start,html body #mode,html body #mark,html body #ask,html body #review{padding:20px}
+html body #voiceNote{margin:0;padding:12px 20px;background:#FFF4E5;color:#7A3E00;font-size:.85em}
+html body #voiceNote:empty{display:none}
+html body button{width:100%;min-height:60px;margin:6px 0;padding:12px 18px;border:2px solid #0F5E57;border-radius:14px;background:#0F5E57;color:#fff;font:inherit;font-weight:700;font-size:1.05em}
+html body button.alt{background:#fff;color:#0F5E57}
+html body button:disabled{opacity:.45}
+html body button:focus-visible,html body input:focus-visible{outline:4px solid #B45309;outline-offset:2px}
+html body input{width:100%;box-sizing:border-box;padding:14px;border:2px solid #C9C4B8;border-radius:12px;background:#fff;font:inherit}
+html body .q{margin:12px 0;font-size:1.4em;font-weight:700;line-height:1.4}
+html body #start>.q{margin:0 0 12px}
+html body #langVoice{min-height:60px !important;background:#fff !important;color:#0F5E57 !important}
+html body #langVoice::before,html body #mic::before{content:"";display:inline-block;width:1.2em;height:1.2em;margin-right:.5em;vertical-align:-.2em;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+html body #langVoice{--ic:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 9v6h4l5 4V5L8 9z'/><path d='M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11'/></svg>")}
+html body #mic{--ic:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='9' y='3' width='6' height='11' rx='3'/><path d='M5 11a7 7 0 0 0 14 0M12 18v3'/></svg>");min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.15em}
+html body #mic::before{width:2em;height:2em;margin:0 0 .3em}
+.langgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.langgrid button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:72px;margin:0;padding:0 16px;border:1.5px solid #C9C4B8;background:#fff;color:#1B2430;text-align:left;font-weight:600}
+.langgrid b{font-size:1.1em;font-weight:600}
+.langgrid i{font-style:normal;font-size:.75em;font-weight:400;color:#5B6470}
+html body #upload{background:#fff;color:#0F5E57}
+html body #step{margin-bottom:6px;font-size:.9em;font-weight:600;color:#5B6470}
+html body progress{width:100%;height:10px;border:0;border-radius:5px;overflow:hidden;appearance:none;-webkit-appearance:none;background:#D9D5CB}
+html body progress::-webkit-progress-bar{background:#D9D5CB}
+html body progress::-webkit-progress-value{background:#0F5E57}
+html body progress::-moz-progress-bar{background:#0F5E57}
+html body #ask #question{margin:14px 0;padding:20px;background:#fff;border:1px solid #D9D5CB;border-radius:18px}
+html body .msg{color:#B3261E;font-size:.9em}
+html body #photoBox{border-radius:12px;overflow:hidden}
+html body .pfoot{display:none}
+@media screen{
+ html body #table{display:block;background:none;border:0}
+ html body #table tbody{display:block}
+ html body #table tr{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;margin:10px 0;padding:12px 16px;background:#fff;border:1px solid #D9D5CB;border-radius:14px}
+ html body #table td{display:block;padding:0;border:0}
+ html body #table td:nth-child(1){grid-column:1;font-size:.8em;font-weight:600;color:#5B6470}
+ html body #table td:nth-child(2){grid-column:1;font-size:1.3em;font-weight:700}
+ html body #table td:nth-child(3){grid-column:2;grid-row:1/span 2}
+ html body #table td button{width:auto;min-height:44px;margin:0;padding:0 14px}
+ html body #review h2{margin:0 0 6px;font-size:1.4em}
+}
+body.hc{background:#000;color:#ff0}
+body.hc .hd{background:#000;border-color:#ff0}
+body.hc .hd h1,body.hc #voiceNote{color:#fff;background:#000}
+body.hc .tools button{background:#ff0;color:#000}
+body.hc #langVoice{background:#ff0 !important;color:#000 !important}
+body.hc #table tr,body.hc #ask #question,body.hc .langgrid button{background:#000;color:#ff0;border-color:#ff0}
+body.hc .langgrid i,body.hc #table td:nth-child(1),body.hc #step{color:#fff}
+@media print{
+ html body{max-width:none;padding:0;background:#fff;font-size:12pt}
+ html body .hd,html body #voiceNote{display:none}
+ html body #review{padding:0}
+ html body #review h2{display:block;margin:0 0 12pt;padding-bottom:6pt;border-bottom:2px solid #000;font-size:20pt}
+ html body #review table{display:table;width:100%;border-collapse:collapse;background:#fff}
+ html body #review tr{display:table-row}
+ html body #review td{display:table-cell;padding:10pt 6pt;border:0;border-bottom:1px solid #000}
+ html body #review td.noprint{display:none}
+ html body #review td:first-child{width:34%;color:#444}
+ html body #review td:nth-child(2){font-weight:700}
+ html body #review .pfoot{display:block;margin-top:48pt}
+ html body .pfoot .sig{width:60%;margin-top:36pt;padding-top:6pt;border-top:1px solid #000}
+ html body #review:has(#reviewSlot #photoBox) h2,html body #review:has(#reviewSlot #photoBox) table,html body #review:has(#reviewSlot #photoBox) .pfoot{display:none}
+}
