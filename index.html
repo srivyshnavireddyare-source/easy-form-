@@ -42,6 +42,7 @@
   #types button{min-height:52px;margin:4px 0}
   @media print{h1,#review h2,#review table,.tools,#voiceNote{display:none}.mark{background:none;border:0;font-size:12pt}}
 </style>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <h1>EasyForm 🎙️</h1>
@@ -507,5 +508,6 @@ $('undo').onclick = () => {
 };
 $('done').onclick = () => { if(marked.length) startFill(marked.slice()); else speak(X[2]); };
 </script>
+<script src="polish.js"></script>
 </body>
 </html>
