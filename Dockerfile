@@ -1,3 +1,3 @@
 FROM nginx:alpine
-COPY index.html /usr/share/nginx/html/index.html
+COPY index.html style.css polish.js /usr/share/nginx/html/
 EXPOSE 80
